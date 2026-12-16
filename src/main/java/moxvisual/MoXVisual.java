@@ -3,6 +3,7 @@ package moxvisual;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 
 import java.util.ArrayList;
@@ -103,6 +104,10 @@ public class MoXVisual implements ClientModInitializer {
         add(new Module("fpsboost", "FPS Boost", "Меньше частиц, без облаков", "Система", false, false));
         add(new Module("memclean", "Очистка памяти", "Авто-очистка при 90% RAM", "Система", false, false));
 
+        // ---- Визуалы (настраиваются во вкладке «Визуалы») ----
+        add(new Module("customhands", "Свои руки", "Положение, размер и наклон рук", "Визуалы", false, false));
+        add(new Module("customsky", "Своё небо", "Цвет и картинка неба", "Визуалы", false, false));
+
         Binds.init();
         Config.load();
         Combat.init();
@@ -110,6 +115,7 @@ public class MoXVisual implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(MoXVisual::tick);
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> Hud.render(ctx));
+        WorldRenderEvents.BEFORE_ENTITIES.register(Sky::render);
     }
 
     private static void tick(MinecraftClient mc) {

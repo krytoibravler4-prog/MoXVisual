@@ -57,6 +57,17 @@ public final class Config {
                 else st.s = v;
             }
         }
+        for (int h = 0; h < 2; h++) {
+            for (int i = 0; i < 7; i++) {
+                HandCfg.V[h][i] = num(p.getProperty("hand." + h + "." + i), HandCfg.min(i), HandCfg.max(i), HandCfg.V[h][i]);
+            }
+        }
+        SkyCfg.mode = num(p.getProperty("sky.mode"), 0, 1, SkyCfg.mode);
+        SkyCfg.top = num(p.getProperty("sky.top"), 0, SkyCfg.COLORS.length - 1, SkyCfg.top);
+        SkyCfg.hor = num(p.getProperty("sky.hor"), 0, SkyCfg.COLORS.length - 1, SkyCfg.hor);
+        SkyCfg.pic = num(p.getProperty("sky.pic"), 0, 99, SkyCfg.pic);
+        SkyCfg.bright = num(p.getProperty("sky.bright"), 20, 100, SkyCfg.bright);
+        SkyCfg.speed = num(p.getProperty("sky.speed"), 0, 20, SkyCfg.speed);
         for (Binds.Action a : Binds.ACTIONS) {
             a.key = num(p.getProperty("bind." + a.id), -1, 400, a.key);
         }
@@ -89,6 +100,15 @@ public final class Config {
                 p.setProperty("set." + m.id + "." + st.id, v);
             }
         }
+        for (int h = 0; h < 2; h++) {
+            for (int i = 0; i < 7; i++) p.setProperty("hand." + h + "." + i, String.valueOf(HandCfg.V[h][i]));
+        }
+        p.setProperty("sky.mode", String.valueOf(SkyCfg.mode));
+        p.setProperty("sky.top", String.valueOf(SkyCfg.top));
+        p.setProperty("sky.hor", String.valueOf(SkyCfg.hor));
+        p.setProperty("sky.pic", String.valueOf(SkyCfg.pic));
+        p.setProperty("sky.bright", String.valueOf(SkyCfg.bright));
+        p.setProperty("sky.speed", String.valueOf(SkyCfg.speed));
         for (Binds.Action a : Binds.ACTIONS) p.setProperty("bind." + a.id, String.valueOf(a.key));
         for (int i = 0; i < ParticleStyle.ALL.length; i++) {
             ParticleStyle s = ParticleStyle.ALL[i];

@@ -20,7 +20,7 @@ public class MenuScreen extends Screen {
     private static final int PGAP = 3;
     private static final int WROW = 24;
 
-    private static final String[] TABS = {"HUD", "Бой", "Утилиты", "Система", "Частицы", "Бинды", "Тема"};
+    private static final String[] TABS = {"HUD", "Бой", "Утилиты", "Система", "Частицы", "Визуалы", "Бинды", "Тема"};
     private static final String[] CATS = {"HUD", "Бой", "Утилиты", "Система"};
     private static final String[] SUBS = {
             "Нажмите на функцию, чтобы открыть настройки и бинд",
@@ -28,6 +28,7 @@ public class MenuScreen extends Screen {
             "Чат, GPS, метки и автоматизация",
             "Производительность и память",
             "Редактор собственных частиц",
+            "Свои руки и своё небо",
             "Горячие клавиши. Клик по клавише, затем нажмите новую",
             "Цвета и стиль оформления"
     };
@@ -53,6 +54,8 @@ public class MenuScreen extends Screen {
     private Binds.Action listening = null;
 
     private Module sel = null;          // открытое окно функции
+    private Runnable repeat = null;
+    private long repeatAt = 0;
     private Setting editing = null;     // редактируемое текстовое поле
     private final StringBuilder edit = new StringBuilder();
     private final Map<String, Float> hov = new HashMap<>();
@@ -97,7 +100,7 @@ public class MenuScreen extends Screen {
     }
 
     private int tabY(int i) {
-        return py + 50 + i * 24;
+        return py + 50 + i * 22;
     }
 
     private int listTop() {
@@ -115,7 +118,7 @@ public class MenuScreen extends Screen {
     private int rowCount() {
         if (tab <= 3) return MoXVisual.category(CATS[tab]).size();
         if (tab == 4) return PLABELS.length;
-        if (tab == 5) return Binds.ACTIONS.size();
+        if (tab == 6) return Binds.ACTIONS.size();
         return 0;
     }
 
@@ -298,7 +301,7 @@ public class MenuScreen extends Screen {
             return;
         }
         for (int i = 0; i < TABS.length; i++) {
-            if (in(mx, my, px + 8, tabY(i), SIDE - 16, 21)) {
+            if (in(mx, my, px + 8, tabY(i), SIDE - 16, 20)) {
                 tab = i;
                 scroll = 0f;
                 return;
@@ -349,6 +352,12 @@ public class MenuScreen extends Screen {
                 }
             }
         } else if (tab == 5) {
+            Runnable rp = VisualsPage.click(mx, my, cx, cw, py);
+            if (rp != null) {
+                repeat = rp;
+                repeatAt = System.currentTimeMillis() + 380;
+            }
+        } else if (tab == 6) {
             if (my < top || my >= bottom) return;
             for (int i = 0; i < Binds.ACTIONS.size(); i++) {
                 int ry = top - (int) scroll + i * (ROW + GAP);
@@ -451,6 +460,15 @@ public class MenuScreen extends Screen {
             }
             prevLmb = lmb;
         }
+        if (!lmb) {
+            if (repeat != null) {
+                Config.save();
+                repeat = null;
+            }
+        } else if (repeat != null && System.currentTimeMillis() >= repeatAt) {
+            repeat.run();
+            repeatAt = System.currentTimeMillis() + 45;
+        }
 
         float k = Math.min(1f, dt * 14f);
         open += (1f - open) * k;
@@ -484,12 +502,12 @@ public class MenuScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             int ty = tabY(i);
             boolean selTab = i == tab;
-            float hh = hv("tab" + i, !modal && in(mx, my, px + 8, ty, SIDE - 16, 21));
+            float hh = hv("tab" + i, !modal && in(mx, my, px + 8, ty, SIDE - 16, 20));
             if (selTab) {
-                Ui.rrect(c, px + 8, ty, SIDE - 16, 21, 6, Ui.alpha(accent, 0.22f * o));
+                Ui.rrect(c, px + 8, ty, SIDE - 16, 20, 6, Ui.alpha(accent, 0.22f * o));
                 Ui.rrect(c, px + 8, ty + 5, 3, 11, 1, Ui.alpha(accent, o));
             } else if (hh > 0.02f) {
-                Ui.rrect(c, px + 8, ty, SIDE - 16, 21, 6, Ui.alpha(0xFFFFFFFF, 0.08f * hh * o));
+                Ui.rrect(c, px + 8, ty, SIDE - 16, 20, 6, Ui.alpha(0xFFFFFFFF, 0.08f * hh * o));
             }
             c.drawText(mc.textRenderer, TABS[i], px + 20, ty + 6, Ui.alpha(selTab ? th.text : th.muted, o), false);
         }
@@ -501,7 +519,8 @@ public class MenuScreen extends Screen {
 
         if (tab <= 3) renderModules(c, mc, th, mx, my, o, accent, modal);
         else if (tab == 4) renderParticles(c, mc, th, mx, my, o, accent);
-        else if (tab == 5) renderBinds(c, mc, th, mx, my, o, accent);
+        else if (tab == 5) VisualsPage.render(c, mc, th, sel == null ? mx : -1000, sel == null ? my : -1000, o, accent, cx, cw, py);
+        else if (tab == 6) renderBinds(c, mc, th, mx, my, o, accent);
         else renderTheme(c, mc, th, mx, my, o, accent);
 
         if (sel != null) renderWindow(c, mc, th, mx, my, o, accent);
