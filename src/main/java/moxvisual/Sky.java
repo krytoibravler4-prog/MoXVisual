@@ -16,6 +16,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -109,11 +110,9 @@ public final class Sky {
         if (!MoXVisual.on("customsky")) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world == null || mc.world.getRegistryKey() != World.OVERWORLD) return;
-        MatrixStack ms = ctx.matrixStack();
-        if (ms == null) return;
         try {
             ensureLoaded();
-            draw(mc, ms.peek().getPositionMatrix());
+            draw(mc);
         } catch (Throwable t) {
             if (!warned) {
                 warned = true;
@@ -126,7 +125,32 @@ public final class Sky {
         return (argb >> shift) & 0xFF;
     }
 
-    private static void draw(MinecraftClient mc, Matrix4f m) {
+    private static boolean logged = false;
+
+    /**
+     * Матрица вида для неба. Если игра уже положила поворот камеры в глобальную model-view матрицу,
+     * берём единичную (иначе небо повернулось бы дважды); если нет, считаем поворот камеры сами.
+     */
+    private static Matrix4f viewMatrix(MinecraftClient mc) {
+        Matrix4f mv = RenderSystem.getModelViewMatrix();
+        float off = Math.abs(mv.m00() - 1f) + Math.abs(mv.m11() - 1f) + Math.abs(mv.m22() - 1f)
+                + Math.abs(mv.m01()) + Math.abs(mv.m02()) + Math.abs(mv.m10())
+                + Math.abs(mv.m12()) + Math.abs(mv.m20()) + Math.abs(mv.m21());
+        boolean identity = off < 0.001f;
+        if (!logged) {
+            logged = true;
+            System.out.println("[MoX Visual] sky: modelViewIdentity=" + identity + ", mode=" + SkyCfg.mode
+                    + ", pic=" + SkyCfg.pic + ", viewDistance=" + mc.options.getClampedViewDistance());
+        }
+        Matrix4f m = new Matrix4f();
+        if (identity) {
+            m.rotation(mc.gameRenderer.getCamera().getRotation().conjugate(new Quaternionf()));
+        }
+        return m;
+    }
+
+    private static void draw(MinecraftClient mc) {
+        Matrix4f m = viewMatrix(mc);
         boolean image = SkyCfg.mode == 1 && tex(SkyCfg.pic) != null;
         float r = Math.max(96f, mc.options.getClampedViewDistance() * 16f * 2.2f);
         float bright = SkyCfg.bright / 100f;
