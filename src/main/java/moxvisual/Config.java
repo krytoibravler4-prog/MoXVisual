@@ -33,6 +33,7 @@ public final class Config {
         MoXVisual.accentIndex = num(p.getProperty("accent"), 0, MoXVisual.PALETTE.length - 1, 0);
         MoXVisual.themeIndex = num(p.getProperty("theme"), 0, Theme.ALL.length - 1, 0);
         Ui.fontIdx = num(p.getProperty("ui.font"), 0, 3, 0);
+        Decor.idx = num(p.getProperty("ui.decor"), 0, Decor.NAMES.length - 1, 1);
         for (Module m : MoXVisual.MODULES) {
             m.enabled = Boolean.parseBoolean(p.getProperty("module." + m.id, String.valueOf(m.enabled)));
             m.anim = m.enabled ? 1f : 0f;
@@ -90,6 +91,7 @@ public final class Config {
         p.setProperty("accent", String.valueOf(MoXVisual.accentIndex));
         p.setProperty("theme", String.valueOf(MoXVisual.themeIndex));
         p.setProperty("ui.font", String.valueOf(Ui.fontIdx));
+        p.setProperty("ui.decor", String.valueOf(Decor.idx));
         for (Module m : MoXVisual.MODULES) {
             p.setProperty("module." + m.id, String.valueOf(m.enabled));
             p.setProperty("color." + m.id, String.valueOf(m.colorIdx));

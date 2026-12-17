@@ -492,6 +492,8 @@ public class MenuScreen extends Screen {
             Ui.outline(c, m.bx - 1, m.by - 1, m.bw + 2, m.bh + 2, Ui.alpha(accent, (h ? 0.95f : 0.45f) * o));
         }
 
+        double decT = System.nanoTime() / 1e9;
+        Decor.back(c, Decor.idx, 0, 0, width, height, px, py, pw, ph, o, decT);
         if (th.glow > 0f) Ui.shadow(c, px, py, pw, ph, th.radius, 8, accent, th.glow * o);
         Ui.shadow(c, px, py, pw, ph, th.radius, 6, 0xFF000000, 0.5f * o);
         Ui.rrect(c, px, py, pw, ph, th.radius, Ui.alpha(th.bg, o));
@@ -527,6 +529,7 @@ public class MenuScreen extends Screen {
         else if (tab == 6) renderBinds(c, mc, th, mx, my, o, accent);
         else renderTheme(c, mc, th, mx, my, o, accent);
 
+        Decor.front(c, Decor.idx, 0, 0, width, height, px, py, pw, ph, o, decT);
         if (sel != null) renderWindow(c, mc, th, mx, my, o, accent);
     }
 

@@ -16,7 +16,7 @@ final class VisualsPage {
     private VisualsPage() {}
 
     private static int page = 0;
-    private static final String[] PAGES = {"Руки", "Небо"};
+    private static final String[] PAGES = {"Руки", "Небо", "Декор"};
     private static final String[] SKY_ROWS = {"Режим", "Верх", "Горизонт", "Картинка", "Яркость", "Вращение"};
 
     private static boolean in(int mx, int my, int x, int y, int w, int h) {
@@ -28,7 +28,7 @@ final class VisualsPage {
     }
 
     private static Module mod() {
-        return MoXVisual.get(page == 0 ? "customhands" : "customsky");
+        return page == 2 ? null : MoXVisual.get(page == 0 ? "customhands" : "customsky");
     }
 
     private static int colW(int cw) {
@@ -80,11 +80,14 @@ final class VisualsPage {
                     Ui.alpha(sl ? th.text : th.muted, o), false);
         }
         Module m = mod();
-        Ui.text(c, mc.textRenderer, "Включено", cx + cw - 40 - Ui.w(mc.textRenderer, "Включено") - 6, py + 51, Ui.alpha(th.muted, o), false);
-        switchAt(c, cx + cw - 34, py + 48, m.anim, th, accent, o);
+        if (m != null) {
+            Ui.text(c, mc.textRenderer, "Включено", cx + cw - 40 - Ui.w(mc.textRenderer, "Включено") - 6, py + 51, Ui.alpha(th.muted, o), false);
+            switchAt(c, cx + cw - 34, py + 48, m.anim, th, accent, o);
+        }
 
         if (page == 0) renderHands(c, mc, th, mx, my, o, cx, cw, py);
-        else renderSky(c, mc, th, mx, my, o, accent, cx, cw, py);
+        else if (page == 1) renderSky(c, mc, th, mx, my, o, accent, cx, cw, py);
+        else renderDecor(c, mc, th, mx, my, o, accent, cx, cw, py);
     }
 
     private static void renderHands(DrawContext c, MinecraftClient mc, Theme th, int mx, int my, float o, int cx, int cw, int py) {
@@ -161,6 +164,38 @@ final class VisualsPage {
         }
     }
 
+    private static final int CARD_H = 66;
+
+    private static int cardW(int cw) {
+        return (cw - 16) / 3;
+    }
+
+    private static void renderDecor(DrawContext c, MinecraftClient mc, Theme th, int mx, int my, float o, int accent, int cx, int cw, int py) {
+        int w = cardW(cw);
+        double t = System.nanoTime() / 1e9;
+        for (int i = 0; i < Decor.NAMES.length; i++) {
+            int x = cx + (i % 3) * (w + 8), y = py + 76 + (i / 3) * (CARD_H + 8);
+            c.enableScissor(x, y, x + w, y + CARD_H);
+            Ui.rrect(c, x, y, w, CARD_H, 8, Ui.alpha(0xFF0C0A1C, o));
+            if (i > 0) {
+                int ppx = x + w / 4, ppy = y + CARD_H / 4, ppw = w / 2, pph = CARD_H / 2;
+                Decor.back(c, i, x, y, w, CARD_H, ppx, ppy, ppw, pph, o, t);
+                Ui.rrect(c, ppx, ppy, ppw, pph, 4, Ui.alpha(0xF0151521, o));
+                Decor.front(c, i, x, y, w, CARD_H, ppx, ppy, ppw, pph, o, t);
+            }
+            c.fill(x, y + CARD_H - 16, x + w, y + CARD_H, Ui.alpha(0xAA000000, o));
+            Ui.text(c, mc.textRenderer, Decor.NAMES[i], x + 6, y + CARD_H - 12, Ui.alpha(0xFFFFFFFF, o), false);
+            c.disableScissor();
+            if (i == Decor.idx) {
+                Ui.outline(c, x - 1, y - 1, w + 2, CARD_H + 2, Ui.alpha(accent, o));
+                Ui.outline(c, x, y, w, CARD_H, Ui.alpha(accent, o));
+            } else if (in(mx, my, x, y, w, CARD_H)) {
+                Ui.outline(c, x, y, w, CARD_H, Ui.alpha(0xFFFFFFFF, 0.5f * o));
+            }
+        }
+        Ui.text(c, mc.textRenderer, "Декор рисуется вокруг меню. Нажмите на карточку, чтобы выбрать.", cx, py + 76 + 2 * (CARD_H + 8) + 2, Ui.alpha(th.muted, 0.85f * o), false);
+    }
+
     /** Возвращает действие для автоповтора при удержании кнопки (или null). Действие уже выполнено один раз. */
     static Runnable click(int mx, int my, int cx, int cw, int py) {
         for (int i = 0; i < PAGES.length; i++) {
@@ -169,7 +204,7 @@ final class VisualsPage {
                 return null;
             }
         }
-        if (in(mx, my, cx + cw - 40, py + 44, 40, 22)) {
+        if (page < 2 && in(mx, my, cx + cw - 40, py + 44, 40, 22)) {
             Module m = mod();
             m.enabled = !m.enabled;
             Island.push(m.name, m.enabled ? "включено" : "выключено");
@@ -196,6 +231,17 @@ final class VisualsPage {
                             return a;
                         }
                     }
+                }
+            }
+        } else if (page == 2) {
+            int w = cardW(cw);
+            for (int k = 0; k < Decor.NAMES.length; k++) {
+                int x = cx + (k % 3) * (w + 8), y = py + 76 + (k / 3) * (CARD_H + 8);
+                if (in(mx, my, x, y, w, CARD_H)) {
+                    Decor.idx = k;
+                    Config.save();
+                    Island.push("Декор", Decor.NAMES[k]);
+                    return null;
                 }
             }
         } else {
