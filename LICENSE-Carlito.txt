@@ -1,0 +1,2 @@
+Шрифт Carlito (assets/moxvisual/font/ui.ttf)
+Copyright (c) 2013 Łukasz Dziedzic, with Reserved Font Name "Lato"; Carlito is distributed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
