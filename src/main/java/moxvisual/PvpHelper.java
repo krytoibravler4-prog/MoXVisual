@@ -28,7 +28,7 @@ public final class PvpHelper {
         }
         if (m.getBool("nofire") && mc.player.isOnFire()) mc.player.setOnFire(false);
         if (m.getBool("noshake")) mc.player.hurtTime = 0;
-        if (m.getBool("noparticles")) mc.particleManager.clearParticles();
+        if (m.getBool("noparticles")) mc.particleManager.setWorld(mc.world);
 
         long now = System.currentTimeMillis();
         long life = m.getInt("pearltime") * 50L;
