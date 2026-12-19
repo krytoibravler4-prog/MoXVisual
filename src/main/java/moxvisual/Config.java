@@ -45,7 +45,7 @@ public final class Config {
             if (m.placed) p.setProperty("pos." + m.id, m.x + "," + m.y);
             for (Setting st : m.settings) {
                 String v = st.type == Setting.Type.BOOL ? String.valueOf(st.b)
-                        : (st.type == Setting.Type.INT ? String.valueOf(st.i) : st.s);
+                        : (st.type == Setting.Type.INT || st.type == Setting.Type.CHOICE ? String.valueOf(st.i) : st.s);
                 p.setProperty("set." + m.id + "." + st.id, v);
             }
         }
@@ -103,7 +103,7 @@ public final class Config {
                 String v = p.getProperty("set." + m.id + "." + st.id);
                 if (v == null) continue;
                 if (st.type == Setting.Type.BOOL) st.b = Boolean.parseBoolean(v);
-                else if (st.type == Setting.Type.INT) st.i = num(v, st.min, st.max, st.i);
+                else if (st.type == Setting.Type.INT || st.type == Setting.Type.CHOICE) st.i = num(v, st.min, st.max, st.i);
                 else st.s = v;
             }
         }

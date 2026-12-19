@@ -157,6 +157,10 @@ public final class Combat {
                     k.t0 = now;
                     KILLS.add(k);
                     if (KILLS.size() > 8) KILLS.remove(0);
+                    Module ke = MoXVisual.get("killeffect");
+                    if (ke != null && ke.enabled && (!ke.getBool("players") || le instanceof net.minecraft.entity.player.PlayerEntity)) {
+                        KillFx.start(le.getX(), le.getY(), le.getZ(), ke.getInt("mode"), ke.getInt("power"));
+                    }
                 }
             }
         }

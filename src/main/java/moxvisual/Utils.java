@@ -2,6 +2,8 @@ package moxvisual;
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
@@ -14,6 +16,7 @@ public final class Utils {
     private static long lastCmd = 0;
     private static boolean wasAuto = false;
     private static boolean sprintForced = false;
+    private static boolean fbApplied = false;
 
     private static Text stamp(Text m) {
         Module cfg = MoXVisual.get("chattime");
@@ -41,6 +44,19 @@ public final class Utils {
 
     public static void tick(MinecraftClient mc) {
         HudExtra.sbTick(mc);
+
+        Module fb = MoXVisual.get("fullbright");
+        if (mc.player != null) {
+            if (fb != null && fb.enabled) {
+                if (mc.player.getStatusEffect(StatusEffects.NIGHT_VISION) == null) {
+                    mc.player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, -1, 0, false, false, false));
+                    fbApplied = true;
+                }
+            } else if (fbApplied) {
+                mc.player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+                fbApplied = false;
+            }
+        }
 
         Module sp = MoXVisual.get("autosprint");
         if (sp != null && mc.player != null && mc.options != null) {

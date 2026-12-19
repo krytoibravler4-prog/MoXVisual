@@ -104,13 +104,17 @@ public final class Hud {
         int sw = ctx.getScaledWindowWidth(), sh = ctx.getScaledWindowHeight();
 
         Proj.begin(mc, sw, sh);
+        Zoom.update(mc);
         updateTarget(mc);
         Combat.renderFx(ctx, sw, sh);
         Trails.render(ctx, mc);
         Particles.render(ctx);
         Marks.render(ctx, mc);
         Trajectory.render(ctx, mc);
-        if (MoXVisual.on("targetesp")) HudExtra.targetEsp(ctx, mc);
+        WorldParticles.render(ctx, mc);
+        PvpHelper.render(ctx, mc);
+        KillFx.render(ctx, mc);
+        TargetFx.render(ctx, mc);
 
         for (Module m : MoXVisual.MODULES) {
             if (!m.draggable || !m.enabled) continue;

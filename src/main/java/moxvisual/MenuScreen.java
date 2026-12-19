@@ -39,6 +39,8 @@ public class MenuScreen extends Screen {
     private boolean hudEdit = false;
     private Binds.Action listening = null;
 
+    private float wscroll = 0f;
+    private boolean prevRmb = false;
     private Module sel = null;         // окно функции
     private Setting editing = null;    // поле настройки
     private final StringBuilder edit = new StringBuilder();
@@ -121,6 +123,7 @@ public class MenuScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (sel == null) scroll = Math.max(0f, Math.min(maxScroll(), scroll - (float) verticalAmount * 22f));
+        else wscroll = Math.max(0f, Math.min(maxWScroll(), wscroll - (float) verticalAmount * 22f));
         return true;
     }
 
@@ -222,10 +225,14 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private void toggle(Module m) {
+    static void toggleModule(Module m) {
         m.enabled = !m.enabled;
         Island.push(m.name, m.enabled ? "включено" : "выключено");
         Config.save();
+    }
+
+    private void toggle(Module m) {
+        toggleModule(m);
     }
 
     private void openModule(Module m) {
@@ -313,15 +320,28 @@ public class MenuScreen extends Screen {
             for (int i = 0; i < list.size(); i++) {
                 int x = gx + (i % 3) * (cw3 + GAP), y = gy - (int) scroll + (i / 3) * (CARD_H + GAP);
                 if (!in(mx, my, x, y, cw3, CARD_H)) continue;
-                Module m = list.get(i);
-                if (in(mx, my, x + cw3 - 52, y, 52, 30)) toggle(m);
-                else openModule(m);
+                toggle(list.get(i));
                 return;
             }
             return;
         }
         if (Editors.press(mx, my)) {
             if (!Editors.isDragging()) Config.save();
+        }
+    }
+
+    private void clickRight(int mx, int my) {
+        if (listening != null || sel != null || hudEdit || !isGridTab()) return;
+        if (!in(mx, my, px, py, pw, ph) || my < gy || my >= gy + gh) return;
+        List<Module> list = visible();
+        int cw3 = (gw - 2 * GAP) / 3;
+        for (int i = 0; i < list.size(); i++) {
+            int x = gx + (i % 3) * (cw3 + GAP), y = gy - (int) scroll + (i / 3) * (CARD_H + GAP);
+            if (in(mx, my, x, y, cw3, CARD_H)) {
+                wscroll = 0f;
+                openModule(list.get(i));
+                return;
+            }
         }
     }
 
@@ -332,79 +352,26 @@ public class MenuScreen extends Screen {
 
     private void layoutWin() {
         if (sel == null) return;
-        ww = Math.min(300, pw - 30);
-        wh = 48 + rowsOfWindow() * (WROW + 4) + 8;
+        ww = Math.min(340, pw - 30);
+        int total = 44 + rowsOfWindow() * (WROW + 4) + 10;
+        wh = Math.min(total, ph - 16);
         wx = px + (pw - ww) / 2;
-        wy = py + Math.max(5, (ph - wh) / 2);
+        wy = py + (ph - wh) / 2;
     }
 
-    private int wrowY(int i) {
-        return wy + 44 + i * (WROW + 4);
+    private float maxWScroll() {
+        if (sel == null) return 0f;
+        return Math.max(0, 44 + rowsOfWindow() * (WROW + 4) + 10 - wh);
     }
 
     private void clickWindow(int mx, int my) {
         layoutWin();
         if (!in(mx, my, wx, wy, ww, wh) || in(mx, my, wx + ww - 26, wy + 6, 20, 20)) {
             sel = null;
+            wscroll = 0f;
             return;
         }
-        int r = 0;
-        if (in(mx, my, wx + ww - 116, wrowY(r) + 2, 104, 20)) {
-            listening = Binds.find("toggle." + sel.id);
-            return;
-        }
-        r++;
-        for (String[] ex : sel.extras) {
-            if (in(mx, my, wx + ww - 116, wrowY(r) + 2, 104, 20)) {
-                listening = Binds.find(ex[0]);
-                return;
-            }
-            r++;
-        }
-        if (in(mx, my, wx + 12, wrowY(r), ww - 24, WROW)) {
-            toggle(sel);
-            return;
-        }
-        r++;
-        if (sel.draggable) {
-            if (in(mx, my, wx + 12, wrowY(r), ww - 24, WROW)) {
-                sel.colorIdx++;
-                if (sel.colorIdx >= MoXVisual.PALETTE.length) sel.colorIdx = -1;
-                Config.save();
-                return;
-            }
-            r++;
-        }
-        for (Setting s : sel.settings) {
-            int ry = wrowY(r++);
-            if (s.type == Setting.Type.BOOL) {
-                if (in(mx, my, wx + 12, ry, ww - 24, WROW)) {
-                    s.b = !s.b;
-                    Config.save();
-                    return;
-                }
-            } else if (s.type == Setting.Type.INT) {
-                if (in(mx, my, wx + ww - 12 - 46, ry + 3, 18, 18)) {
-                    s.i = clamp(s.i - s.step, s.min, s.max);
-                    Config.save();
-                    return;
-                }
-                if (in(mx, my, wx + ww - 12 - 24, ry + 3, 18, 18)) {
-                    s.i = clamp(s.i + s.step, s.min, s.max);
-                    Config.save();
-                    return;
-                }
-            } else {
-                int fw = ww - 24 - 104;
-                if (in(mx, my, wx + ww - 12 - fw, ry + 2, fw, 20)) {
-                    editing = s;
-                    typing = 1;
-                    edit.setLength(0);
-                    edit.append(s.s);
-                    return;
-                }
-            }
-        }
+        if (Editors.pressModal(mx, my) && !Editors.isDragging()) Config.save();
     }
 
     private void pollListening(long win) {
@@ -435,6 +402,13 @@ public class MenuScreen extends Screen {
 
         layout();
 
+        if (Editors.wantEdit != null) {
+            editing = Editors.wantEdit;
+            Editors.wantEdit = null;
+            typing = 1;
+            edit.setLength(0);
+            edit.append(editing.s);
+        }
         if (Editors.wantListen != null) {
             listening = Editors.wantListen;
             Editors.wantListen = null;
@@ -459,6 +433,9 @@ public class MenuScreen extends Screen {
             inited = true;
         } else {
             if (lmb && !prevLmb) click(mx, my);
+            boolean rmb = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+            if (rmb && !prevRmb) clickRight(mx, my);
+            prevRmb = rmb;
             if (lmb) Editors.drag(mx, my);
             if (drag != null) {
                 if (lmb) {
@@ -537,7 +514,7 @@ public class MenuScreen extends Screen {
                 switchAt(c, gx + gw - 34, py + 33, em.anim, th, accent, o);
             }
         } else {
-            Ui.text(c, mc.textRenderer, isGridTab() ? "Все" : (tab == 4 ? "Оформление" : "Сохранение настроек"), gx, py + 34, Ui.alpha(th.muted, o), false);
+            Ui.text(c, mc.textRenderer, isGridTab() ? "ЛКМ - вкл/выкл, ПКМ - настройки" : (tab == 4 ? "Оформление" : "Сохранение настроек"), gx, py + 34, Ui.alpha(th.muted, o), false);
             if (tab == 0 || tab == 3) {
                 boolean hb = in(mmx, mmy, gx + gw - 92, py + 33, 92, 17);
                 Ui.rrect(c, gx + gw - 92, py + 33, 92, 17, 8, Ui.alpha(Ui.lerp(th.row, th.hover, Ui.hv("hudedit", hb)), o));
@@ -669,12 +646,32 @@ public class MenuScreen extends Screen {
     }
 
     // ---------- окно функции ----------
+    private int rowBind(DrawContext c, MinecraftClient mc, Theme th, int mx, int my, float o, int accent, int y, String label, Binds.Action act) {
+        int x = wx + 12, w = ww - 24;
+        Ui.rrect(c, x, y, w, WROW, 8, Ui.alpha(th.row, o));
+        Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, label, w - 130), x + 8, y + 8, Ui.alpha(th.text, o), false);
+        int bx = wx + ww - 116;
+        boolean lis = act != null && act == listening;
+        float hb = Ui.hv("wbind" + label, in(mx, my, bx, y + 2, 104, 20));
+        Ui.rrect(c, bx, y + 2, 104, 20, 7, Ui.alpha(lis ? Ui.alpha(accent, 0.35f) : Ui.lerp(th.off, th.hover, hb), o));
+        String bl = lis ? "Нажмите..." : (act == null ? "—" : Binds.keyName(act.key));
+        Ui.text(c, mc.textRenderer, bl, bx + (104 - Ui.w(mc.textRenderer, bl)) / 2, y + 8, Ui.alpha(lis ? accent : th.text, o), false);
+        if (act != null) Editors.reg(bx, y + 2, 104, 20, false, (a, b) -> Editors.wantListen = act);
+        return y + WROW + 4;
+    }
+
+    private void rowFill(DrawContext c, Theme th, float o, int mx, int my, int x, int y, int w, String key) {
+        float hh = Ui.hv(key, in(mx, my, x, y, w, WROW));
+        Ui.rrect(c, x, y, w, WROW, 8, Ui.alpha(Ui.lerp(th.row, th.hover, hh), o));
+    }
+
     private void renderWindow(DrawContext c, MinecraftClient mc, Theme th, int mx, int my, float o, int accent) {
         layoutWin();
-        Module m = sel;
+        wscroll = Math.max(0f, Math.min(maxWScroll(), wscroll));
+        final Module m = sel;
         Ui.rrect(c, px, py, pw, ph, th.radius, Ui.alpha(0xFF000000, 0.62f * o));
         Ui.shadow(c, wx, wy, ww, wh, 12, 8, accent, 0.35f * o);
-        Ui.rrect(c, wx, wy, ww, wh, 12, Ui.alpha(0xFF0E0E12, o));
+        Ui.rrect(c, wx, wy, ww, wh, 12, Ui.alpha(th.bg | 0xFF000000, o));
         Ui.rrect(c, wx, wy, ww, 3, 1, Ui.alpha(accent, o));
 
         Ui.text(c, mc.textRenderer, Ui.b(m.name), wx + 14, wy + 12, Ui.alpha(th.text, o), false);
@@ -683,77 +680,83 @@ public class MenuScreen extends Screen {
         Ui.circle(c, wx + ww - 16, wy + 16, 8, Ui.alpha(hx ? th.hover : th.row, o));
         Ui.text(c, mc.textRenderer, "x", wx + ww - 18, wy + 12, Ui.alpha(th.text, o), false);
 
-        int r = 0;
-        bindRow(c, mc, th, mx, my, o, accent, wrowY(r++), "Клавиша", Binds.find("toggle." + m.id));
-        for (String[] ex : m.extras) bindRow(c, mc, th, mx, my, o, accent, wrowY(r++), ex[1], Binds.find(ex[0]));
+        int top = wy + 40, bottom = wy + wh - 6;
+        Editors.clipY0 = top;
+        Editors.clipY1 = bottom;
+        Editors.layer(1);
+        c.enableScissor(wx + 2, top, wx + ww - 2, bottom);
+        int x = wx + 12, w = ww - 24;
+        int y = top - (int) wscroll;
 
-        int ry = wrowY(r++);
-        rowBg(c, th, "wen", mx, my, wx + 12, ry, ww - 24, o);
-        Ui.text(c, mc.textRenderer, "Включено", wx + 20, ry + 8, Ui.alpha(th.text, o), false);
-        switchAt(c, wx + ww - 12 - 38, ry + 5, m.anim, th, accent, o);
+        y = rowBind(c, mc, th, mx, my, o, accent, y, "Клавиша", Binds.find("toggle." + m.id));
+        for (String[] ex : m.extras) y = rowBind(c, mc, th, mx, my, o, accent, y, ex[1], Binds.find(ex[0]));
+
+        rowFill(c, th, o, mx, my, x, y, w, "wen");
+        Ui.text(c, mc.textRenderer, "Включено", x + 8, y + 8, Ui.alpha(th.text, o), false);
+        switchAt(c, wx + ww - 12 - 38, y + 5, m.anim, th, accent, o);
+        Editors.reg(x, y, w, WROW, false, (a, b) -> toggleModule(m));
+        y += WROW + 4;
 
         if (m.draggable) {
-            ry = wrowY(r++);
-            rowBg(c, th, "wcol", mx, my, wx + 12, ry, ww - 24, o);
-            Ui.text(c, mc.textRenderer, "Цвет (клик — сменить)", wx + 20, ry + 8, Ui.alpha(th.text, o), false);
-            Ui.circle(c, wx + ww - 28, ry + WROW / 2, 7, Ui.alpha(0xFFFFFFFF, 0.3f * o));
-            Ui.circle(c, wx + ww - 28, ry + WROW / 2, 6, Ui.alpha(m.color(), o));
+            rowFill(c, th, o, mx, my, x, y, w, "wcol");
+            Ui.text(c, mc.textRenderer, "Цвет (клик — сменить)", x + 8, y + 8, Ui.alpha(th.text, o), false);
+            Ui.circle(c, wx + ww - 28, y + WROW / 2, 7, Ui.alpha(0xFFFFFFFF, 0.3f * o));
+            Ui.circle(c, wx + ww - 28, y + WROW / 2, 6, Ui.alpha(m.color(), o));
+            Editors.reg(x, y, w, WROW, false, (a, b) -> {
+                m.colorIdx++;
+                if (m.colorIdx >= MoXVisual.PALETTE.length) m.colorIdx = -1;
+            });
+            y += WROW + 4;
         }
 
-        for (Setting s : m.settings) {
-            ry = wrowY(r++);
+        for (final Setting s : m.settings) {
             if (s.type == Setting.Type.BOOL) {
-                rowBg(c, th, "ws" + s.id + m.id, mx, my, wx + 12, ry, ww - 24, o);
-                Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, s.name, ww - 90), wx + 20, ry + 8, Ui.alpha(th.text, o), false);
-                switchAt(c, wx + ww - 12 - 38, ry + 5, Ui.hv("wb" + s.id + m.id, s.b), th, accent, o);
+                rowFill(c, th, o, mx, my, x, y, w, "ws" + s.id + m.id);
+                Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, s.name, w - 60), x + 8, y + 8, Ui.alpha(th.text, o), false);
+                switchAt(c, wx + ww - 12 - 38, y + 5, Ui.hv("wb" + s.id + m.id, s.b), th, accent, o);
+                Editors.reg(x, y, w, WROW, false, (a, b) -> s.b = !s.b);
             } else if (s.type == Setting.Type.INT) {
-                Ui.rrect(c, wx + 12, ry, ww - 24, WROW, 8, Ui.alpha(th.row, o));
-                Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, s.name, ww - 130), wx + 20, ry + 8, Ui.alpha(th.text, o), false);
-                String v = String.valueOf(s.i);
-                Ui.text(c, mc.textRenderer, v, wx + ww - 12 - 52 - Ui.w(mc.textRenderer, v), ry + 8, Ui.alpha(th.muted, o), false);
-                stepBtn(c, mc, th, wx + ww - 12 - 46, ry + 3, "-", in(mx, my, wx + ww - 12 - 46, ry + 3, 18, 18), o);
-                stepBtn(c, mc, th, wx + ww - 12 - 24, ry + 3, "+", in(mx, my, wx + ww - 12 - 24, ry + 3, 18, 18), o);
+                Ui.rrect(c, x, y, w, WROW, 8, Ui.alpha(th.row, o));
+                Editors.slider(c, mc, th, mx, my, o, accent, x + 8, y + 5, w - 16, s.name, s.i, s.min, s.max, String.valueOf(s.i), v -> s.i = v);
+            } else if (s.type == Setting.Type.CHOICE) {
+                final int n = s.options.length;
+                Ui.rrect(c, x, y, w, WROW, 8, Ui.alpha(th.row, o));
+                Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, s.name, w - 180), x + 8, y + 8, Ui.alpha(th.text, o), false);
+                int bx = wx + ww - 12 - 158;
+                Editors.btn(c, mc, th, mx, my, o, accent, bx, y + 3, 18, 18, "<", false, (a, b) -> s.i = (s.i + n - 1) % n);
+                String nm = Ui.trim(mc.textRenderer, s.options[s.i], 112);
+                Ui.text(c, mc.textRenderer, nm, bx + 22 + (114 - Ui.w(mc.textRenderer, nm)) / 2, y + 8, Ui.alpha(accent, o), false);
+                Editors.btn(c, mc, th, mx, my, o, accent, bx + 140, y + 3, 18, 18, ">", false, (a, b) -> s.i = (s.i + 1) % n);
+                Editors.reg(bx + 22, y + 2, 114, 20, false, (a, b) -> s.i = (s.i + 1) % n);
             } else {
-                Ui.rrect(c, wx + 12, ry, ww - 24, WROW, 8, Ui.alpha(th.row, o));
-                Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, s.name, 92), wx + 20, ry + 8, Ui.alpha(th.text, o), false);
-                int fw = ww - 24 - 104;
+                Ui.rrect(c, x, y, w, WROW, 8, Ui.alpha(th.row, o));
+                Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, s.name, 100), x + 8, y + 8, Ui.alpha(th.text, o), false);
+                int fw = ww - 24 - 112;
                 int fx = wx + ww - 12 - fw;
                 boolean ed = s == editing;
-                Ui.rrect(c, fx, ry + 2, fw, 20, 7, Ui.alpha(ed ? Ui.alpha(accent, 0.3f) : th.off, o));
+                Ui.rrect(c, fx, y + 2, fw, 20, 7, Ui.alpha(ed ? Ui.alpha(accent, 0.3f) : th.off, o));
                 String shown = ed ? edit.toString() + ((System.currentTimeMillis() / 500) % 2 == 0 ? "|" : "") : s.s;
                 if (shown.isEmpty()) shown = "—";
                 String t = Ui.w(mc.textRenderer, shown) > fw - 10 ? "…" + trimTail(mc, shown, fw - 18) : shown;
-                Ui.text(c, mc.textRenderer, t, fx + 5, ry + 8, Ui.alpha(th.text, o), false);
+                Ui.text(c, mc.textRenderer, t, fx + 5, y + 8, Ui.alpha(th.text, o), false);
+                Editors.reg(fx, y + 2, fw, 20, false, (a, b) -> Editors.wantEdit = s);
             }
+            y += WROW + 4;
         }
-    }
+        c.disableScissor();
+        Editors.layer(0);
 
-    private void bindRow(DrawContext c, MinecraftClient mc, Theme th, int mx, int my, float o, int accent, int ry, String label, Binds.Action act) {
-        Ui.rrect(c, wx + 12, ry, ww - 24, WROW, 8, Ui.alpha(th.row, o));
-        Ui.text(c, mc.textRenderer, Ui.trim(mc.textRenderer, label, ww - 150), wx + 20, ry + 8, Ui.alpha(th.text, o), false);
-        boolean lis = act != null && act == listening;
-        boolean hb = in(mx, my, wx + ww - 116, ry + 2, 104, 20);
-        Ui.rrect(c, wx + ww - 116, ry + 2, 104, 20, 7,
-                Ui.alpha(lis ? Ui.alpha(accent, 0.35f) : Ui.lerp(th.off, th.hover, Ui.hv("wbind" + label, hb)), o));
-        String bl = lis ? "Нажмите..." : (act == null ? "—" : Binds.keyName(act.key));
-        Ui.text(c, mc.textRenderer, bl, wx + ww - 116 + (104 - Ui.w(mc.textRenderer, bl)) / 2, ry + 8,
-                Ui.alpha(lis ? accent : th.text, o), false);
+        float ms = maxWScroll();
+        if (ms > 0) {
+            int tx = wx + ww - 7, th2 = Math.max(14, (bottom - top) * (bottom - top) / (bottom - top + (int) ms));
+            Ui.rrect(c, tx, top, 3, bottom - top, 1, Ui.alpha(0x22FFFFFF, o));
+            Ui.rrect(c, tx, top + (int) ((bottom - top - th2) * (wscroll / ms)), 3, th2, 1, Ui.alpha(0x88FFFFFF, o));
+        }
     }
 
     private String trimTail(MinecraftClient mc, String s, int w) {
         int i = 0;
         while (i < s.length() && Ui.w(mc.textRenderer, s.substring(i)) > w) i++;
         return s.substring(i);
-    }
-
-    private void rowBg(DrawContext c, Theme th, String key, int mx, int my, int x, int y, int w, float o) {
-        float hh = Ui.hv(key, in(mx, my, x, y, w, WROW));
-        Ui.rrect(c, x, y, w, WROW, 8, Ui.alpha(Ui.lerp(th.row, th.hover, hh), o));
-    }
-
-    private void stepBtn(DrawContext c, MinecraftClient mc, Theme th, int x, int y, String label, boolean h, float o) {
-        float hh = Ui.hv("sb" + x + "_" + y, h);
-        Ui.rrect(c, x, y, 18, 18, 7, Ui.alpha(Ui.lerp(th.off, th.hover, hh), o));
-        Ui.text(c, mc.textRenderer, label, x + (18 - Ui.w(mc.textRenderer, label)) / 2, y + 5, Ui.alpha(th.text, o), false);
     }
 }

@@ -33,7 +33,7 @@ public final class Decor {
     }
 
     /** Круг любого радиуса (заливка строками). */
-    private static void disc(DrawContext c, int cx, int cy, int r, int color) {
+    static void disc(DrawContext c, int cx, int cy, int r, int color) {
         for (int dy = -r; dy <= r; dy++) {
             int half = (int) Math.sqrt((double) r * r - (double) dy * dy);
             c.fill(cx - half, cy + dy, cx + half, cy + dy + 1, color);
@@ -92,7 +92,7 @@ public final class Decor {
         }
     }
 
-    private static void blossom(DrawContext c, int cx, int cy, int r, double rot, float a) {
+    static void blossom(DrawContext c, int cx, int cy, int r, double rot, float a) {
         for (int k = 0; k < 5; k++) {
             double ang = rot + k * Math.PI * 2 / 5;
             int ox = (int) Math.round(Math.cos(ang) * r * 0.62), oy = (int) Math.round(Math.sin(ang) * r * 0.62);

@@ -36,6 +36,11 @@ public class Module {
         return this;
     }
 
+    public Module choice(String sid, String sname, String[] options, int def) {
+        settings.add(Setting.choice(sid, sname, options, def));
+        return this;
+    }
+
     public Module integer(String sid, String sname, int def, int min, int max, int step) {
         settings.add(Setting.integer(sid, sname, def, min, max, step));
         return this;

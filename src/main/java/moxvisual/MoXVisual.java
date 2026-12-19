@@ -1,6 +1,7 @@
 package moxvisual;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -76,7 +77,10 @@ public class MoXVisual implements ClientModInitializer {
         add(new Module("targethud", "TargetInfo", "HP, броня, предметы цели", "Визуалы", true, true)
                 .bool("items", "Показывать предметы и броню", true));
         add(new Module("hudtarget", "HUDTarget", "Компактная панель цели", "Визуалы", true, false));
-        add(new Module("targetesp", "TargetESP", "Квадрат вокруг цели", "Визуалы", false, true));
+        add(new Module("targetesp", "TargetESP", "Анимированная обводка цели, 7 режимов", "Визуалы", false, true)
+                .choice("mode", "Режим", TargetFx.MODES, 0)
+                .integer("speed", "Скорость", 5, 1, 10, 1)
+                .integer("size", "Размер, %", 100, 50, 200, 5));
         add(new Module("combo", "Combo Counter", "Серия ударов подряд", "Визуалы", true, true));
         add(new Module("killfeed", "Kill Feed", "История убийств", "Визуалы", true, true));
         add(new Module("hitparticles", "HitParticles", "Частицы при ударе (вкладка Частицы)", "Визуалы", false, true));
@@ -86,6 +90,53 @@ public class MoXVisual implements ClientModInitializer {
         add(new Module("lowhp", "Low HP Pulse", "Пульсация экрана при низком HP", "Визуалы", false, true));
         add(new Module("trajectory", "Trajectory", "Пунктир полёта стрел и бросков", "Визуалы", false, false));
         add(new Module("dyncross", "Dynamic Crosshair", "Расширяется при спринте", "Визуалы", false, false));
+
+        add(new Module("worldparticles", "WorldParticles", "Падающие частицы в мире: снег, сакура и др.", "Визуалы", false, false)
+                .choice("mode", "Режим", WorldParticles.MODES, 1)
+                .integer("density", "Интенсивность", 90, 10, 300, 5)
+                .integer("speed", "Скорость", 6, 1, 20, 1)
+                .integer("size", "Размер", 4, 1, 12, 1)
+                .integer("wind", "Ветер", 2, -10, 10, 1)
+                .integer("radius", "Радиус, блоки", 22, 8, 40, 1)
+                .integer("opacity", "Прозрачность, %", 85, 20, 100, 5));
+        add(new Module("killeffect", "KillEffect", "Эффект на месте убийства, 5 видов", "Визуалы", false, false)
+                .choice("mode", "Эффект", KillFx.MODES, 1)
+                .bool("players", "Только для игроков", true)
+                .integer("power", "Яркость и размер", 5, 1, 10, 1));
+        add(new Module("pvphelper", "PvpHelper", "Без огня и тряски, след эндер-жемчуга", "Визуалы", false, false)
+                .bool("nofire", "Убрать огонь с экрана", true)
+                .bool("noshake", "Убрать тряску экрана", true)
+                .bool("noparticles", "Убрать все частицы", false)
+                .bool("pearl", "След эндер-жемчуга", true)
+                .choice("pearlcolor", "Цвет следа", PvpHelper.COLORS, 5)
+                .integer("pearlwidth", "Толщина следа", 3, 1, 6, 1)
+                .integer("pearltime", "Длина следа", 40, 10, 120, 5));
+        add(new Module("hitcolor", "HitColor", "Цвет существа при ударе", "Визуалы", false, false)
+                .choice("color", "Цвет", HitColor.NAMES, 7)
+                .integer("strength", "Сила цвета, %", 80, 40, 100, 5));
+        add(new Module("fullbright", "Fullbright", "Яркость как днём: пещеры, ночь, Незер", "Визуалы", false, false));
+        add(new Module("zoom", "Zoom", "Приближение экрана по клавише", "Визуалы", false, false)
+                .choice("mode", "Режим", new String[]{"Удерживать", "Переключать"}, 0)
+                .integer("level", "Кратность приближения", 4, 2, 40, 1)
+                .integer("smooth", "Плавность", 5, 1, 10, 1)
+                .bool("sens", "Снижать чувствительность мыши", true)
+                .extra("zoom", "Клавиша приближения"));
+        add(new Module("fpsboost", "FPS Boost", "Максимум FPS: настройки графики одним нажатием", "Визуалы", false, false)
+                .bool("particles", "Частицы: минимум", true)
+                .bool("clouds", "Выключить облака", true)
+                .bool("graphics", "Графика: быстрая", true)
+                .bool("shadows", "Выключить тени существ", true)
+                .bool("ao", "Выключить сглаженное освещение", true)
+                .bool("blend", "Без смешивания биомов", true)
+                .bool("mipmap", "Mipmap: уровень 0", false)
+                .bool("vsync", "Выключить верт. синхронизацию", true)
+                .bool("maxfps", "Снять ограничение FPS", true)
+                .bool("entity", "Меньше дальность сущностей", true)
+                .integer("entdist", "Дальность сущностей, %", 70, 50, 100, 5)
+                .bool("view", "Менять дальность прорисовки", false)
+                .integer("viewdist", "Дальность прорисовки", 10, 2, 32, 1)
+                .bool("sim", "Менять дальность симуляции", false)
+                .integer("simdist", "Дальность симуляции", 8, 5, 32, 1));
 
         // ---- Утилиты ----
         add(new Module("chattime", "ChatTime", "Время у каждого сообщения в чате", "Утилиты", false, false)
@@ -104,7 +155,6 @@ public class MoXVisual implements ClientModInitializer {
         add(new Module("smoothbuttons", "SmoothButtons", "Плавные кнопки в меню мода", "Утилиты", false, true));
 
         // ---- Система ----
-        add(new Module("fpsboost", "FPS Boost", "Меньше частиц, без облаков", "Система", false, false));
         add(new Module("memclean", "Очистка памяти", "Авто-очистка при 90% RAM", "Система", false, false));
 
         // ---- Визуалы (настраиваются во вкладке «Визуалы») ----
@@ -117,6 +167,7 @@ public class MoXVisual implements ClientModInitializer {
         Utils.init();
 
         ClientTickEvents.END_CLIENT_TICK.register(MoXVisual::tick);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(Zoom::restore);
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> Hud.render(ctx));
         WorldRenderEvents.BEFORE_ENTITIES.register(Sky::render);
     }
@@ -126,6 +177,8 @@ public class MoXVisual implements ClientModInitializer {
         Binds.tick(mc);
         Combat.tick(mc);
         Perf.tick(mc);
+        PvpHelper.tick(mc);
+        HitColor.tick(mc);
         Utils.tick(mc);
     }
 }

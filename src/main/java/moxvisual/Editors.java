@@ -26,13 +26,23 @@ final class Editors {
     }
 
     private static final List<Hit> HITS = new ArrayList<>();
+    private static final List<Hit> WHITS = new ArrayList<>();
+    private static List<Hit> cur = HITS;
     private static Hit active;
+    static int clipY0 = 0, clipY1 = 0;
 
     static void begin() {
         HITS.clear();
+        WHITS.clear();
+        cur = HITS;
     }
 
-    private static void reg(int x, int y, int w, int h, boolean drag, Act a) {
+    /** 0 — обычное содержимое, 1 — модальное окно функции. */
+    static void layer(int l) {
+        cur = l == 0 ? HITS : WHITS;
+    }
+
+    static void reg(int x, int y, int w, int h, boolean drag, Act a) {
         Hit t = new Hit();
         t.x = x;
         t.y = y;
@@ -40,12 +50,21 @@ final class Editors {
         t.h = h;
         t.drag = drag;
         t.act = a;
-        HITS.add(t);
+        cur.add(t);
     }
 
     static boolean press(int mx, int my) {
-        for (int i = HITS.size() - 1; i >= 0; i--) {
-            Hit t = HITS.get(i);
+        return pressIn(HITS, mx, my);
+    }
+
+    static boolean pressModal(int mx, int my) {
+        if (my < clipY0 || my >= clipY1) return false;
+        return pressIn(WHITS, mx, my);
+    }
+
+    private static boolean pressIn(List<Hit> list, int mx, int my) {
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Hit t = list.get(i);
             if (mx >= t.x && mx < t.x + t.w && my >= t.y && my < t.y + t.h) {
                 active = t.drag ? t : null;
                 t.act.run(mx, my);
@@ -87,7 +106,8 @@ final class Editors {
     static void slider(DrawContext c, MinecraftClient mc, Theme th, int mx, int my, float o, int ac,
                        int x, int y, int w, String label, int val, int min, int max, String vt, IntConsumer set) {
         Ui.text(c, mc.textRenderer, label, x, y + 3, Ui.alpha(th.text, o), false);
-        int tx = x + 74, tw = Math.max(24, w - 74 - 40);
+        int lw = Math.max(74, w * 2 / 5);
+        int tx = x + lw, tw = Math.max(24, w - lw - 40);
         boolean hov = in(mx, my, tx - 6, y, tw + 12, 14);
         Ui.rrect(c, tx, y + 5, tw, 4, 2, Ui.alpha(th.off, o));
         int fw = Math.round(tw * (val - min) / (float) (max - min));
@@ -305,40 +325,44 @@ final class Editors {
 
     // =========================== ТЕМА ===========================
     static Binds.Action wantListen = null;
+    static Setting wantEdit = null;
 
     static int themeHeight() {
-        return 352;
+        return 392;
     }
 
     static void theme(DrawContext c, MinecraftClient mc, Theme th, int mx, int my, float o, int ac, int x, int y, int w) {
         Ui.text(c, mc.textRenderer, "Цвет акцента: " + MoXVisual.PALETTE_NAMES[MoXVisual.accentIndex], x, y, Ui.alpha(th.text, o), false);
         for (int i = 0; i < MoXVisual.PALETTE.length; i++) {
             int sx = x + i * 30, sy = y + 14;
-            if (i == MoXVisual.accentIndex) Ui.rrect(c, sx - 2, sy - 2, 28, 28, 9, Ui.alpha(0xFFFFFFFF, o));
+            if (i == MoXVisual.accentIndex) Ui.rrect(c, sx - 2, sy - 2, 28, 28, 9, Ui.alpha(th.text, o));
             Ui.rrect(c, sx, sy, 24, 24, 7, Ui.alpha(MoXVisual.PALETTE[i], o));
             final int ii = i;
             reg(sx, sy, 24, 24, false, (a, b) -> MoXVisual.accentIndex = ii);
         }
 
-        Ui.text(c, mc.textRenderer, "Стиль меню", x, y + 50, Ui.alpha(th.text, o), false);
-        int bw = (w - 12) / 3;
+        Ui.text(c, mc.textRenderer, "Цвет меню: " + Theme.ALL[MoXVisual.themeIndex].name, x, y + 50, Ui.alpha(th.text, o), false);
         for (int i = 0; i < Theme.ALL.length; i++) {
+            int sx = x + (i % 7) * 30, sy = y + 64 + (i / 7) * 30;
+            if (i == MoXVisual.themeIndex) Ui.rrect(c, sx - 2, sy - 2, 28, 28, 9, Ui.alpha(th.text, o));
+            Ui.rrect(c, sx, sy, 24, 24, 7, Ui.alpha(Theme.ALL[i].swatch, o));
+            Ui.outline(c, sx, sy, 24, 24, Ui.alpha(0x33808080, o));
             final int ii = i;
-            btn(c, mc, th, mx, my, o, ac, x + i * (bw + 6), y + 64, bw, 20, Theme.ALL[i].name, i == MoXVisual.themeIndex, (a, b) -> MoXVisual.themeIndex = ii);
+            reg(sx, sy, 24, 24, false, (a, b) -> MoXVisual.themeIndex = ii);
         }
 
-        Ui.text(c, mc.textRenderer, "Шрифт", x, y + 96, Ui.alpha(th.text, o), false);
+        Ui.text(c, mc.textRenderer, "Шрифт", x, y + 128, Ui.alpha(th.text, o), false);
         int fw = (w - 18) / 4;
         for (int i = 0; i < Ui.FONT_NAMES.length; i++) {
             final int ii = i;
-            btn(c, mc, th, mx, my, o, ac, x + i * (fw + 6), y + 110, fw, 20, Ui.FONT_NAMES[i], i == Ui.fontIdx, (a, b) -> Ui.fontIdx = ii);
+            btn(c, mc, th, mx, my, o, ac, x + i * (fw + 6), y + 142, fw, 20, Ui.FONT_NAMES[i], i == Ui.fontIdx, (a, b) -> Ui.fontIdx = ii);
         }
 
-        Ui.text(c, mc.textRenderer, "Декор меню", x, y + 142, Ui.alpha(th.text, o), false);
+        Ui.text(c, mc.textRenderer, "Декор меню", x, y + 174, Ui.alpha(th.text, o), false);
         int cw3 = (w - 16) / 3, ch = 58;
         double t = System.nanoTime() / 1e9;
         for (int i = 0; i < Decor.NAMES.length; i++) {
-            int dx = x + (i % 3) * (cw3 + 8), dy = y + 156 + (i / 3) * (ch + 8);
+            int dx = x + (i % 3) * (cw3 + 8), dy = y + 188 + (i / 3) * (ch + 8);
             c.enableScissor(dx, dy, dx + cw3, dy + ch);
             Ui.rrect(c, dx, dy, cw3, ch, 8, Ui.alpha(0xFF0C0A1C, o));
             if (i > 0) {
@@ -358,7 +382,7 @@ final class Editors {
             reg(dx, dy, cw3, ch, false, (a, b) -> Decor.idx = ii);
         }
 
-        int y2 = y + 156 + 2 * (ch + 8) + 4;
+        int y2 = y + 188 + 2 * (ch + 8) + 4;
         btn(c, mc, th, mx, my, o, ac, x, y2, 170, 20, "Сбросить позиции HUD", false, (a, b) -> {
             Hud.resetPositions();
             Island.push("HUD", "позиции сброшены");

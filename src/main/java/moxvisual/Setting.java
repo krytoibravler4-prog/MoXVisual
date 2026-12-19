@@ -1,7 +1,7 @@
 package moxvisual;
 
 public final class Setting {
-    public enum Type { BOOL, INT, TEXT }
+    public enum Type { BOOL, INT, TEXT, CHOICE }
 
     public final Type type;
     public final String id, name;
@@ -9,6 +9,7 @@ public final class Setting {
     public int i, min, max, step;
     public String s = "";
     public boolean numeric;
+    public String[] options;
 
     private Setting(Type type, String id, String name) {
         this.type = type;
@@ -28,6 +29,15 @@ public final class Setting {
         s.min = min;
         s.max = max;
         s.step = step;
+        return s;
+    }
+
+    public static Setting choice(String id, String name, String[] options, int def) {
+        Setting s = new Setting(Type.CHOICE, id, name);
+        s.options = options;
+        s.i = def;
+        s.min = 0;
+        s.max = options.length - 1;
         return s;
     }
 
